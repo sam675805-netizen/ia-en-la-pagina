@@ -217,7 +217,23 @@ async function buscarWeb(q){
   const hits = (j && j.query && j.query.search) || [];
   return hits.map((h) => ({ url: 'https://es.wikipedia.org/wiki/' + encodeURIComponent(h.title.replace(/ /g, '_')), titulo: h.title }));
 }
+async function extracto(titulo){
+  const u = 'https://es.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&format=json&origin=*&titles=' + encodeURIComponent(titulo);
+  const r = await fetch(u); const j = await r.json();
+  const p = j && j.query && j.query.pages;
+  if (!p) return null;
+  const k = Object.keys(p)[0];
+  const t = (p[k] && p[k].extract) || '';
+  return t.trim() || null;
+}
+
 async function abrir(url){
+  const mw = url.match(/^https?:\/\/es\.wikipedia\.org\/wiki\/(.+)$/);
+  if (mw){
+    const t = await extracto(decodeURIComponent(mw[1]).replace(/_/g, ' '));
+    if (!t) return { error: 'sin texto' };
+    return { url: url, texto: t.slice(0, 1200) };
+  }
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), 15000);
   try {
@@ -291,7 +307,7 @@ async function propio(q){
     if (!res.length) return hecho(et + ' · sin resultados', 'malo');
     mostrarEnlaces(res);
     const r = await abrir(res[0].url);
-    if (r.error) return hecho(et + ' · bloqueado: ' + r.error, 'malo');
+    if (r.error) return hecho(et + ' · ' + r.error, 'malo');
     return mostrarTexto(r.texto, r.url);
   }
   hecho(et + ' · no entendí', 'malo');
