@@ -212,10 +212,10 @@ function mostrarTexto(txt, url){
   }
 }
 async function buscarWeb(q){
-  const u = 'https://es.wikipedia.org/w/api.php?action=opensearch&search=' + encodeURIComponent(q) + '&limit=4&format=json&origin=*';
+  const u = 'https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(q) + '&srlimit=4&format=json&origin=*';
   const r = await fetch(u); const j = await r.json();
-  const ti = (j && j[1]) || [], ur = (j && j[3]) || [];
-  return ur.map((url, i) => ({ url: url, titulo: ti[i] || '' }));
+  const hits = (j && j.query && j.query.search) || [];
+  return hits.map((h) => ({ url: 'https://es.wikipedia.org/wiki/' + encodeURIComponent(h.title.replace(/ /g, '_')), titulo: h.title }));
 }
 async function abrir(url){
   const ctl = new AbortController();
@@ -260,40 +260,41 @@ function buscarArchivo(claves){
 async function propio(q){
   const o = entender(q);
   if (archivoNombre && (o.a === 'BUSCAR' || o.a === 'ABRIR')) o.a = 'ARCHIVO';
-  hecho(o.a + ': ' + (o.q || ''));
+  const et = o.a + ': ' + (o.q || '');
+  hecho(et);
   if (o.a === 'GUARDAR'){
-    if (!o.q) return hecho('nada que guardar', 'malo');
+    if (!o.q) return hecho(et + ' · nada que guardar', 'malo');
     notas.push(o.q);
     try { localStorage.setItem(LS, JSON.stringify(notas)); } catch (e) {}
     pintarNotas();
-    return hecho('Guardado');
+    return hecho(et + ' · guardado');
   }
-  if (o.a === 'RECORDAR') return hecho(recordar(o.q) || 'Nada guardado');
+  if (o.a === 'RECORDAR') return hecho(et + ' · ' + (recordar(o.q) || 'nada guardado'));
   if (o.a === 'CALCULAR'){
     const r = calcular(o.q);
-    return hecho(r === null ? 'No' : '= ' + r, 'calc');
+    return hecho(et + ' · ' + (r === null ? 'no' : '= ' + r), 'calc');
   }
   if (o.a === 'ARCHIVO'){
     const trozos = buscarArchivo(o.q);
-    if (!trozos.length) return hecho('no está en el archivo', 'malo');
+    if (!trozos.length) return hecho(et + ' · no está en el archivo', 'malo');
     return mostrarTexto(trozos.join(' … '), '');
   }
   if (o.a === 'ABRIR'){
     const r = await abrir(o.q);
-    if (r.error) return hecho('bloqueado: ' + r.error, 'malo');
+    if (r.error) return hecho(et + ' · bloqueado: ' + r.error, 'malo');
     return mostrarTexto(r.texto, r.url);
   }
   if (o.a === 'BUSCAR'){
-    if (!o.q) return hecho('sin consulta', 'malo');
+    if (!o.q) return hecho(et + ' · sin consulta', 'malo');
     let res = [];
     try { res = await buscarWeb(o.q); } catch (e) { res = []; }
-    if (!res.length) return hecho('sin resultados', 'malo');
+    if (!res.length) return hecho(et + ' · sin resultados', 'malo');
     mostrarEnlaces(res);
     const r = await abrir(res[0].url);
-    if (r.error) return hecho('bloqueado: ' + r.error, 'malo');
+    if (r.error) return hecho(et + ' · bloqueado: ' + r.error, 'malo');
     return mostrarTexto(r.texto, r.url);
   }
-  hecho('no entendí', 'malo');
+  hecho(et + ' · no entendí', 'malo');
 }
 
 let gen = null, ocupado = false, motor = 'propio', cargando = false;
@@ -452,4 +453,4 @@ pintarNotas();
 window.API = { entender, preguntar, notas: () => notas, motor: () => motor };
 </script>
 </body>
-</html>
+  </html>
