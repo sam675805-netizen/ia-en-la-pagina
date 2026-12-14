@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b0d12">
 <title>Modelo</title>
 <style>
-  :root{--bg:#0b0d12;--panel:#141821;--panel2:#1b2130;--line:#252d3d;--txt:#e8edf7;--muted:#8b97ad;--cyan:#6ee7ff;--green:#5ee2a0;--amber:#ffb86b}
+  :root{--bg:#0b0d12;--panel:#141821;--panel2:#1b2130;--line:#252d3d;--txt:#e8edf7;--muted:#8b97ad;--cyan:#6ee7ff;--green:#5ee2a0;--amber:#ffb86b;--red:#ff7a90}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;font-size:16px;line-height:1.45}
   body{padding:14px 14px calc(28px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
@@ -22,10 +22,11 @@
   .out{font-size:17px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
   .out:empty{display:none}
   #salida:not(:empty){margin-top:14px}
-  .hecho{margin-top:14px;border-left:3px solid var(--green);padding:2px 0 2px 10px;font-size:15px;color:var(--green)}
+  .hecho{margin-top:12px;border-left:3px solid var(--green);padding:2px 0 2px 10px;font-size:14px;color:var(--green);word-break:break-word}
   .hecho.calc{border-color:var(--amber);color:var(--amber);font-variant-numeric:tabular-nums;font-size:20px}
-  .fuente{margin-top:10px;background:var(--panel2);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--muted)}
-  .fuente a{color:var(--cyan);font-size:12.5px;display:inline-block;margin-top:6px;word-break:break-all}
+  .hecho.malo{border-color:var(--red);color:var(--red)}
+  .fuente{margin-top:10px;background:var(--panel2);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--muted);word-break:break-word}
+  .fuente a{color:var(--cyan);font-size:13px;display:block;margin-top:4px}
   .nota{font-size:14px;color:var(--txt);padding:7px 0;border-top:1px solid var(--line);display:flex;gap:8px}
   .nota:first-child{border-top:0}
   .nota span{flex:1}
@@ -43,10 +44,7 @@
   <div class="row"><button id="btn">Preguntar</button></div>
   <div class="out" id="salida"></div>
   <div class="hecho" id="hecho" hidden></div>
-  <div class="fuente" id="fuente" hidden>
-    <div id="ftexto"></div>
-    <a id="flink" target="_blank" rel="noopener"></a>
-  </div>
+  <div class="fuente" id="fuente" hidden></div>
 </div>
 <div class="card" id="memoria" hidden>
   <div id="lista"></div>
@@ -57,33 +55,33 @@ import { pipeline, TextStreamer, env } from 'https://cdn.jsdelivr.net/npm/@huggi
 env.allowLocalModels = false;
 
 const MODELO = 'onnx-community/Qwen2.5-0.5B-Instruct';
-const SISTEMA = `Eres una IA que vive dentro de una página.
 
-Si te piden guardar algo, contestas solo:
+const SISTEMA = `Eres una IA que vive dentro de una página. Contestas con una sola línea de orden, o con la respuesta. Nada más.
+
+Las órdenes:
 GUARDAR: el dato
+RECORDAR: palabras clave
+CALCULAR: números y signos
+BUSCAR: tema a buscar en internet
+ABRIR: la url exacta
 
-Si preguntan por algo guardado, contestas solo:
-BUSCAR: palabras clave
-
-Si piden una cuenta, contestas solo:
-CALCULAR: la cuenta
-
-Si preguntan por algo del mundo, de cultura o de un tema que no está guardado, contestas solo:
-WIKI: lo que hay que buscar
-
-Si es otra cosa, contestas en español, breve y directo.
+Si es una pregunta normal, contestas en español, breve y directo.
 
 Ejemplos:
 Usuario: guarda que la farmacia abre a las 7
 GUARDAR: la farmacia abre a las 7
 Usuario: ¿a qué hora abre la farmacia?
-BUSCAR: farmacia hora
+RECORDAR: farmacia hora
 Usuario: ¿cuánto es 18 por 4?
 CALCULAR: 18*4
 Usuario: ¿qué es la aspirina?
-WIKI: aspirina
+BUSCAR: aspirina
+Usuario: RESULTADOS: 1) https://es.wikipedia.org/wiki/Aspirina
+ABRIR: https://es.wikipedia.org/wiki/Aspirina
+Usuario: TEXTO DE https://es.wikipedia.org/wiki/Aspirina: La aspirina es un medicamento que calma el dolor y baja la fiebre.
+La aspirina calma el dolor y baja la fiebre.
 Usuario: hola
-Hola, ¿en qué te ayudo?`;
+Hola, ¿qué necesitas?`;
 
 const $ = (id) => document.getElementById(id);
 const LS = 'pagina_notas_v1';
@@ -111,13 +109,13 @@ function pintarNotas(){
   const caja = $('memoria');
   if (!notas.length){ caja.hidden = true; $('lista').textContent = ''; return; }
   caja.hidden = false;
-  $('lista').innerHTML = notas.map((n) =>
-    '<div class="nota"><b>' + String(notas.indexOf(n) + 1) + '</b><span>' + n.replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</span></div>'
+  $('lista').innerHTML = notas.map((n, i) =>
+    '<div class="nota"><b>' + (i + 1) + '</b><span>' + n.replace(/[&<>]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</span></div>'
   ).join('');
 }
 
 function normalizar(t){
-  return t.toLowerCase()
+  return String(t).toLowerCase()
     .replace(/[¿?¡!.,;:]/g, ' ')
     .replace(/\bpor\b/g, '*')
     .replace(/\bentre\b/g, '/')
@@ -127,7 +125,7 @@ function normalizar(t){
 }
 
 function calcular(expr){
-  const limpio = expr.replace(/[^0-9+\-*/(). ]/g, '');
+  const limpio = normalizar(expr).replace(/[^0-9+\-*/(). ]/g, '');
   if (!limpio.trim()) return null;
   try {
     const r = Function('"use strict";return (' + limpio + ')')();
@@ -136,7 +134,7 @@ function calcular(expr){
   } catch (e) { return null; }
 }
 
-function buscar(claves){
+function recordar(claves){
   const ks = normalizar(claves).split(' ').filter((w) => w.length > 2);
   let mejor = null, puntos = 0;
   for (const n of notas){
@@ -148,62 +146,73 @@ function buscar(claves){
   return mejor;
 }
 
-async function wiki(consulta){
-  const u = 'https://es.wikipedia.org/w/api.php?action=query&list=search&srsearch=' +
-    encodeURIComponent(consulta) + '&srlimit=1&format=json&origin=*';
+async function buscarWeb(q){
+  const u = 'https://es.wikipedia.org/w/api.php?action=opensearch&search=' + encodeURIComponent(q) + '&limit=4&format=json&origin=*';
   const r = await fetch(u);
   const j = await r.json();
-  const hit = j && j.query && j.query.search && j.query.search[0];
-  if (!hit) return null;
-  const resumen = await fetch('https://es.wikipedia.org/api/rest_v1/page/summary/' +
-    encodeURIComponent(hit.title.replace(/ /g, '_')) + '?redirect=true');
-  const s = await resumen.json();
-  return {
-    titulo: hit.title,
-    texto: (s.extract || hit.snippet || '').replace(/<[^>]*>/g, '').trim(),
-    url: (s.content_urls && s.content_urls.desktop && s.content_urls.desktop.page) ||
-      ('https://es.wikipedia.org/wiki/' + encodeURIComponent(hit.title.replace(/ /g, '_')))
-  };
+  const titulos = (j && j[1]) || [];
+  const urls = (j && j[3]) || [];
+  return urls.map((url, i) => ({ url: url, titulo: titulos[i] || '' }));
 }
 
-async function ejecutar(texto){
-  const linea = (texto.match(/^\s*(GUARDAR|BUSCAR|CALCULAR|WIKI)\s*:\s*(.+)$/im) || []);
-  if (!linea.length) return false;
-  const orden = linea[1].toUpperCase();
-  const dato = linea[2].trim();
-  const hecho = $('hecho');
-  $('salida').textContent = '';
-  hecho.hidden = false;
-  hecho.className = 'hecho';
-  if (orden === 'GUARDAR'){
-    notas.push(dato);
-    try { localStorage.setItem(LS, JSON.stringify(notas)); } catch (e) {}
-    pintarNotas();
-    hecho.textContent = 'Guardado';
-  } else if (orden === 'BUSCAR'){
-    const r = buscar(dato);
-    hecho.className = 'hecho';
-    hecho.textContent = r || 'Nada guardado';
-  } else if (orden === 'CALCULAR'){
-    const r = calcular(dato);
-    hecho.className = 'hecho calc';
-    hecho.textContent = r === null ? 'No' : '= ' + r;
-  } else {
-    hecho.textContent = 'Wikipedia: ' + dato;
-    let w = null;
-    try { w = await wiki(dato); } catch (e) { w = null; }
-    const caja = $('fuente');
-    if (w && w.texto){
-      caja.hidden = false;
-      $('ftexto').textContent = w.texto.slice(0, 320);
-      $('flink').href = w.url;
-      $('flink').textContent = w.url.replace('https://', '');
-      return w;
+async function abrir(url){
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, redirect: 'follow' });
+    clearTimeout(t);
+    if (!r.ok) return { error: 'HTTP ' + r.status };
+    const tipo = r.headers.get('content-type') || '';
+    let texto = await r.text();
+    if (tipo.indexOf('html') >= 0){
+      texto = texto.replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                   .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                   .replace(/<[^>]+>/g, ' ')
+                   .replace(/&nbsp;/g, ' ');
     }
-    hecho.textContent = 'Wikipedia: sin resultado';
-    return false;
+    texto = texto.replace(/\s+/g, ' ').trim();
+    if (!texto) return { error: 'vacío' };
+    return { url: r.url || url, texto: texto.slice(0, 1200) };
+  } catch (e) {
+    clearTimeout(t);
+    if (e && e.name === 'AbortError') return { error: 'sin respuesta' };
+    return { error: 'bloqueado por el navegador' };
   }
-  return true;
+}
+
+function hecho(txt, clase){
+  const h = $('hecho');
+  h.hidden = !txt;
+  h.className = 'hecho' + (clase ? ' ' + clase : '');
+  h.textContent = txt || '';
+}
+
+function limpiarFuente(){ const f = $('fuente'); f.hidden = true; f.textContent = ''; }
+
+function mostrarEnlaces(res){
+  const f = $('fuente');
+  f.hidden = false;
+  f.textContent = '';
+  res.forEach((r, i) => {
+    const a = document.createElement('a');
+    a.href = r.url;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = (i + 1) + ') ' + r.url.replace('https://', '');
+    f.appendChild(a);
+  });
+}
+
+function mostrarTexto(txt, url){
+  const f = $('fuente');
+  f.hidden = false;
+  f.textContent = txt.slice(0, 300) + (txt.length > 300 ? '…' : '');
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = url.replace('https://', '');
+  f.appendChild(a);
 }
 
 let gen = null, ocupado = false;
@@ -225,41 +234,81 @@ let gen = null, ocupado = false;
   }
 })();
 
+function orden(texto){
+  const m = texto.match(/^\s*(GUARDAR|RECORDAR|CALCULAR|BUSCAR|ABRIR)\s*:\s*(.+)$/im);
+  return m ? { nombre: m[1].toUpperCase(), arg: m[2].trim() } : null;
+}
+
+async function generar(hist, max){
+  let t = '';
+  const s = new TextStreamer(gen.tokenizer, {
+    skip_prompt: true, skip_special_tokens: true,
+    callback_function: (x) => { t += x; $('salida').textContent = t; }
+  });
+  const out = await gen(hist, { max_new_tokens: max, do_sample: false, repetition_penalty: 1.1, streamer: s });
+  return out[0].generated_text.at(-1).content.trim();
+}
+
 async function preguntar(){
   const q = $('pregunta').value.trim();
   if (!q || !gen || ocupado) return;
   ocupado = true;
   $('btn').disabled = true;
   $('salida').textContent = '';
-  $('hecho').hidden = true;
-  $('fuente').hidden = true;
-  let texto = '';
-  const streamer = new TextStreamer(gen.tokenizer, {
-    skip_prompt: true,
-    skip_special_tokens: true,
-    callback_function: (t) => { texto += t; $('salida').textContent = texto; }
-  });
+  hecho('');
+  limpiarFuente();
+  const hist = [{ role: 'system', content: SISTEMA }, { role: 'user', content: q }];
   try {
-    const out = await gen(
-      [{ role: 'system', content: SISTEMA }, { role: 'user', content: q }],
-      { max_new_tokens: 140, do_sample: false, repetition_penalty: 1.1, streamer }
-    );
-    texto = out[0].generated_text.at(-1).content.trim();
-    const r = await ejecutar(texto);
-    if (r === false) {
-      $('salida').textContent = texto;
-    } else if (r && r.texto) {
+    for (let paso = 0; paso < 4; paso++){
+      const texto = await generar(hist, paso === 0 ? 48 : 120);
+      hist.push({ role: 'assistant', content: texto });
+      const o = orden(texto);
+      if (!o){ $('salida').textContent = texto; break; }
+
+      if (o.nombre === 'GUARDAR'){
+        notas.push(o.arg);
+        try { localStorage.setItem(LS, JSON.stringify(notas)); } catch (e) {}
+        pintarNotas();
+        $('salida').textContent = '';
+        hecho('Guardado');
+        break;
+      }
+      if (o.nombre === 'RECORDAR'){
+        const r = recordar(o.arg);
+        $('salida').textContent = '';
+        hecho(r || 'Nada guardado');
+        break;
+      }
+      if (o.nombre === 'CALCULAR'){
+        const r = calcular(o.arg);
+        $('salida').textContent = '';
+        hecho(r === null ? 'No' : '= ' + r, 'calc');
+        break;
+      }
+      if (o.nombre === 'BUSCAR'){
+        $('salida').textContent = '';
+        hecho('buscando: ' + o.arg);
+        let res = [];
+        try { res = await buscarWeb(o.arg); } catch (e) { res = []; }
+        if (!res.length){
+          hecho('sin resultados', 'malo');
+          hist.push({ role: 'user', content: 'SIN RESULTADOS. Contesta con lo que sepas.' });
+          continue;
+        }
+        mostrarEnlaces(res);
+        hist.push({ role: 'user', content: 'RESULTADOS:\n' + res.map((r, i) => (i + 1) + ') ' + r.url).join('\n') + '\nResponde con ABRIR: la url que sirva, o contesta con lo que sepas.' });
+        continue;
+      }
       $('salida').textContent = '';
-      let t2 = '';
-      const s2 = new TextStreamer(gen.tokenizer, {
-        skip_prompt: true, skip_special_tokens: true,
-        callback_function: (t) => { t2 += t; $('salida').textContent = t2; }
-      });
-      await gen(
-        [{ role: 'system', content: 'Respondes en español, breve y directo, usando solo este texto: ' + r.texto },
-         { role: 'user', content: q }],
-        { max_new_tokens: 120, do_sample: false, repetition_penalty: 1.1, streamer: s2 }
-      );
+      hecho('abriendo: ' + o.arg);
+      const r = await abrir(o.arg);
+      if (r.error){
+        hecho('bloqueado: ' + r.error, 'malo');
+        hist.push({ role: 'user', content: 'BLOQUEADO (' + r.error + '): ' + o.arg + '\nIntenta otra fuente o contesta con lo que sepas.' });
+        continue;
+      }
+      mostrarTexto(r.texto, r.url);
+      hist.push({ role: 'user', content: 'TEXTO DE ' + r.url + ':\n' + r.texto + '\n\nContesta la pregunta con esto, breve.' });
     }
   } catch (e) {
     $('salida').textContent = 'error';
